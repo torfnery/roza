@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>рассвет</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#070916;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 85% 70% at 50% 48%,#0000 55%,#0008 100%)}
+  #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05060fd9;
+         color:#e8e2dc;font:14px "DejaVu Sans Mono",ui-monospace,monospace;z-index:5}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="code"></canvas>
+<canvas id="top"></canvas>
+<div id="vig"></div>
+<div id="start">&gt; нажми, чтобы запустить_</div>
+<audio id="music" src="rassvet.mp3" preload="auto"></audio>
+
+<script>
+/* ================= МЕНЯЙ ЗДЕСЬ ================= */
+const ASK  = ["когда мы встретим", "этот рассвет", "вместе?"];
+const DROP = 4.5;       // на этой секунде взлетаем
+const LOOP = 16.5;      // длина круга
+const MUSIC_START = 0;  // с какой секунды rassvet.mp3
+/* ================================================= */
+
+/* ---------- три столба кода ---------- */
+const CODE = [String.raw`// sun.js
+// солнце ещё не встало,
+// только край над домами
+
+//когда когда когда
+const sun = {
+  x: 0.5,
+  y: -0.62,   // за горизонтом
+  r: 0.23,
+  core: '#ff4d1f',
+  edge: '#c2100d',
+};
+
+//когда когда когда
+function rise(t) {
+  // медленно, не спеша
+  const k = t / 16.5;
+  return sun.y + k * 0.86;
+}
+
+function drawSun(ctx, t) {
+  const y = horizon
+    - rise(t) * radius;
+//когда когда когда
+  const g = ctx
+    .createRadialGradient(
+      cx, y, radius * 0.2,
+      cx, y, radius * 3.4);
+  g.addColorStop(0.0,
+    'rgba(255,90,40,.55)');
+  g.addColorStop(0.4,
+    'rgba(190,35,30,.22)');
+//когда когда когда
+  g.addColorStop(1.0,
+    'rgba(120,20,40,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  disc(cx, y, radius);
+}
+
+// небо: 4 цвета сверху вниз
+const SKY = [
+  '#060817', // ещё ночь
+  '#221739',
+  '#73243a',
+  '#d93d24', // у земли
+];
+
+//когда когда когда
+function paintSky(h) {
+  const g = ctx
+    .createLinearGradient(
+      0, 0, 0, h);
+  SKY.forEach((c, i) => {
+    g.addColorStop(
+      i / 3.0, c);
+  });
+//когда когда когда
+  return g;
+}
+
+// облака тонкими полосами
+function cloud(x, y) {
+  let s = 0, a = 0.5;
+  for (let i = 0; i < 5; i++) {
+    s += a * noise(x, y);
+//когда когда когда
+    x = x * 2.03 + 1.7;
+    y = y * 2.03 + 9.2;
+    a *= 0.5;
+  }
+  return smooth(0.50, 0.78, s);
+}
+// TODO: птицы после дропа
+`, String.raw`// city.js
+// наши многоэтажки
+
+const FLOOR = 3.0; // метра
+const houses = [];
+let seed = 1407;
+
+//когда когда когда
+function rnd() {
+  seed = (seed * 16807)
+    % 2147483647;
+  return seed / 2147483647;
+}
+
+for (let z = 9; z < 420;
+     z += 15 + rnd() * 6) {
+//когда когда когда
+  for (const s of [-1, 1]) {
+    const h = 18 + rnd() * 30;
+    houses.push({
+      x: s * (8.5 + rnd() * 2),
+      z, h,
+      w: 9 + rnd() * 10,
+      lit: rnd() * 0.17,
+    });
+//когда когда когда
+  }
+}
+
+// кто-то уже не спит
+function isLit(win, t) {
+  if (win.id % 97 === 0)
+    return t > win.wakeAt;
+  return win.rnd < 0.13;
+//когда когда когда
+}
+
+const WARM = [255, 186, 104];
+const ORANGE = [255, 142, 66];
+const COLD = [168, 198, 255];
+
+function project(p, cam) {
+  const dz = p.z - cam.z;
+//когда когда когда
+  if (dz < 0.5) return null;
+  return {
+    x: W / 2
+      + (p.x - cam.x) * F / dz,
+    y: horizon
+      - (p.y - cam.y) * F / dz,
+  };
+}
+
+//когда когда когда
+function fog(dist) {
+  return 1 - Math.exp(
+    -dist / 260);
+}
+
+houses.sort(
+  (a, b) => b.z - a.z);
+
+//когда когда когда
+// фонари через 18 метров
+for (let z = 6; z < 420;
+     z += 18) {
+  lamp(-6.4, 7.5, z);
+  lamp( 6.4, 7.5, z);
+}
+// кран у стройки
+crane(31, 74, 170);
+`, String.raw`// main.js
+// под нашу песню
+
+const DROP = 4.5;
+//когда когда когда
+const LOOP = 16.5;
+const audio = new Audio(
+  'rassvet.mp3');
+
+const cam = {
+  x: 0.0, y: 2.4, z: 0.0,
+};
+
+//когда когда когда
+const lerp = (a, b, k) =>
+  a + (b - a) * k;
+
+const ease = k => k < 0.5
+  ? 4 * k * k * k
+  : 1 - (-2*k + 2) ** 3 / 2;
+
+function update(t) {
+//когда когда когда
+  if (t < DROP) {
+    cam.y = lerp(2.4, 10,
+      ease(t / DROP));
+  } else {
+    // вот тут взлетаем
+    const k = ease(clamp(
+      (t - DROP) / 4.6));
+    cam.y = lerp(10, 52, k)
+      + (t - DROP) * 0.9;
+//когда когда когда
+    cam.z = t * 2.0 + k * 26;
+  }
+}
+
+const question = [
+  'когда мы встретим',
+  'этот рассвет',
+  'вместе?',
+];
+
+//когда когда когда
+async function type(line) {
+  for (const ch of line) {
+    out.textContent += ch;
+    await sleep(
+      55 + Math.random() * 75);
+  }
+  out.textContent += '\n';
+}
+
+//когда когда когда
+function loop(now) {
+  const t = audio.currentTime
+    % LOOP;
+  update(t);
+  render(cam, t);
+  requestAnimationFrame(loop);
+}
+
+//когда когда когда
+audio.play()
+  .then(() => loop(0))
+  .catch(console.warn);
+`];
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  const safe = f => { try { f(); } catch (e) {} };
+  safe(() => tg.ready()); safe(() => tg.expand());
+  safe(() => tg.setHeaderColor("#070916")); safe(() => tg.setBackgroundColor("#070916"));
+  safe(() => tg.disableVerticalSwipes());
+  safe(() => { if (/android|ios/.test(tg.platform) && tg.isVersionAtLeast("8.0")) tg.requestFullscreen(); });
+}
+
+/* ---------- мелочи ---------- */
+const clamp = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const ease  = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const smoother = x => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const ease3 = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const mix   = (a, b, k) => a + (b - a) * k;
+const rnd   = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/* ---------- WebGL ---------- */
+const glc = document.getElementById("gl");
+const gl = glc.getContext("webgl", { antialias: true, alpha: false });
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+const COMMON = `
+precision highp float;
+float hash(vec2 p){ p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+`;
+
+/* небо, солнце, облака, дальний город */
+const skyProg = program(`attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`, COMMON + `
+uniform vec2 uRes; uniform float uHy, uSunY, uSunR, uDawn, uTime;
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++){ s += a*noise(p); p = p*2.03 + vec2(1.7,9.2); a *= .5; } return s; }
+float clouds(vec2 p){ return smoothstep(.50, .76, fbm(p + fbm(p*1.7)*.9)); }
+void main(){
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  float el = clamp((uHy - px.y) / uHy, 0., 1.);
+  vec3 c = mix(vec3(.70,.12,.09), vec3(.41,.10,.20), smoothstep(0., .17, el));
+  c = mix(c, vec3(.13,.085,.22), smoothstep(.12, .46, el));
+  c = mix(c, vec3(.022,.030,.078), smoothstep(.40, .96, el));
+  c *= .86 + .2*uDawn;
+
+  vec2 q = (px - vec2(uRes.x*.5, uSunY)) / uSunR;
+  c += vec3(.55,.07,.02) * exp(-length(q*vec2(.55,1.15))*.95) * (.5 + .4*uDawn);
+
+  vec2 sp = px / (uRes.x/90.), g = floor(sp);
+  float dot_ = 1. - smoothstep(.06, .2, length(fract(sp) - .2 - .6*vec2(hash(g+1.), hash(g+2.))));
+  c += dot_ * step(.985, hash(g)) * smoothstep(.34,.85,el) * (1. - uDawn*.6) * (.4 + .5*hash(g+7.));
+
+  float sd = length(q * vec2(1., 1.075));
+  float disc = smoothstep(1. + 1.6/uSunR, 1. - 1.6/uSunR, sd);
+  vec3 sun = mix(vec3(.98,.19,.06), vec3(.64,.02,.035), clamp(sd*sd*.55 + q.y*.45 + .18, 0., 1.));
+  if (disc > 0.) sun *= .93 + .12*fbm(q*5. + 3.);
+  c = mix(c, sun, disc);
+
+  vec2 cp = vec2(px.x/uRes.x*2.1 + uTime*.011, (uHy - px.y)/uRes.x*10.5);
+  float band = smoothstep(.015,.07,el) * smoothstep(.66,.22,el);
+  if (band > 0.) {
+    float cl = clouds(cp) * band;
+    float lit = exp(-length(q*vec2(.3,.62))*.55);
+    vec3 cc = mix(vec3(.085,.048,.125), vec3(.50,.075,.09), lit);
+    float below = clouds(cp - vec2(0., .28));
+    cc += vec3(.93,.24,.07) * clamp(cl - below*band, 0., 1.) * lit * 1.5;
+    c = mix(c, cc, cl*.9);
+  }
+
+  float col = floor(px.x / (uRes.x*.016));
+  float hgt = uRes.y*(.003 + .022*hash(vec2(col, 3.))*hash(vec2(floor(col/3.), 9.)));
+  if (uHy - px.y < hgt) c = mix(c, vec3(.16,.045,.10), .72);
+
+  c += (hash(px + fract(uTime*7.13)*vec2(311.,177.)) - .5) * .024;
+  gl_FragColor = vec4(c, 1.);
+}`);
+
+/* дома, дорога, машины, фонари */
+const sceneProg = program(`
+attribute vec3 aPos; attribute vec2 aUV; attribute vec4 aData;
+uniform vec3 uCam, uProj;
+varying vec2 vUV; varying vec4 vData; varying float vZ;
+void main(){
+  vec3 p = aPos - uCam;
+  float n = .5, f = 20000.;
+  gl_Position = vec4(p.x*uProj.x, p.y*uProj.y + uProj.z*p.z, (f+n)/(f-n)*p.z - 2.*f*n/(f-n), p.z);
+  vUV = aUV; vData = aData; vZ = p.z;
+}`, COMMON + `
+uniform sampler2D uTex, uMask; uniform vec2 uRes; uniform float uTime, uDawn;
+varying vec2 vUV; varying vec4 vData; varying float vZ;
+vec3 haze(vec3 c, float k){
+  float g = exp(-abs(gl_FragCoord.x - uRes.x*.5)/(uRes.x*.3));
+  vec3 f = mix(vec3(.19,.075,.17), vec3(.56,.13,.12), g) * (.86 + .2*uDawn);
+  return mix(c, f, (1. - exp(-max(vZ,0.)/k)) * .93);
+}
+void main(){
+  float type = floor(vData.x + .5);
+  vec3 c = vec3(0.);
+  if (type == 7.) {                                   // ореол фонаря или фары
+    float r = dot(vUV, vUV);
+    gl_FragColor = vec4(vData.yzw * exp(-r*4.5) * (1. - smoothstep(.7, 1., r)) * exp(-max(vZ,0.)/420.), 1.);
+    return;
+  }
+  if (type == 5.) { gl_FragColor = vec4(haze(vData.yzw, 700.), 1.); return; }
+  if (type < 2.) {                                    // стены с окнами
+    float seed = vData.y, faceW = vData.z, faceH = vData.w;
+    float variant = floor(mod(seed, 4.));
+    float tx = mod(vUV.x*10.6667, 256.), ty = vUV.y*10.6667;
+    vec2 uv = vec2((variant*256. + clamp(tx, 1., 255.))/1024., 1. - ty/1024.);
+    vec3 alb = texture2D(uTex, uv).rgb;
+    vec3 m = texture2D(uMask, uv).rgb;
+    vec2 cell = floor(vec2(tx/32., ty/32.)) + seed*vec2(7., 3.);
+    float h = hash(cell), h2 = hash(cell + 41.);
+    float lit = step(h, .105);
+    lit += step(.105, h) * step(h, .14) * smoothstep(0., .25, uTime - (1.5 + h2*13.));
+    vec3 lamp = h2 < .55 ? vec3(1.,.70,.37) : h2 < .86 ? vec3(1.,.50,.20) : vec3(.62,.74,1.);
+    float side = step(.5, type);
+    c = alb * vec3(.40,.40,.62);
+    c += alb * vec3(1.55,.30,.16) * side * (.55 + .45*uDawn);
+    c += m.r * (1. - lit) * mix(vec3(.035,.025,.06), vec3(.17,.035,.035), side) * (.6 + .6*hash(cell+5.));
+    c = mix(c, lamp * (.32 + .68*m.g) * (.7 + .3*h2), m.r * lit);
+    float top = smoothstep(faceH - .5, faceH - .12, vUV.y);
+    float edge = 1. - smoothstep(0., .22, min(vUV.x, faceW - vUV.x));
+    c += vec3(.62,.13,.08) * (top*.75 + edge*.22*(1.-side)) * (.5 + .6*uDawn);
+    c *= .78 + .22*smoothstep(0., 9., vUV.y);
+    c = haze(c, 270.);
+  } else if (type == 2.) {                            // крыша
+    c = vec3(.075,.052,.085) + vec3(.20,.045,.03)*uDawn;
+    c *= .85 + .3*hash(floor(vUV*1.6));
+    c = haze(c, 270.);
+  } else if (type == 3.) {                            // трубы, будки, кран, машины
+    c = vec3(.050,.032,.062) * vData.y;
+    c = haze(c, 270.);
+  } else if (type == 4.) {                            // земля и дорога
+    float x = vUV.x, z = vUV.y, ax = abs(x);
+    c = ax < 5.8 ? vec3(.045,.038,.056) : ax < 8.2 ? vec3(.078,.064,.082) : vec3(.028,.026,.042);
+    c *= .86 + .28*hash(floor(vec2(x*5., z*2.)));
+    float mark = step(ax, .11)*step(mod(z, 8.), 3.8) + step(abs(ax - 5.35), .07);
+    c = mix(c, vec3(.34,.27,.28), clamp(mark, 0., 1.)*.8);
+    vec2 d = vec2(ax - 5.6, mod(z + 3., 18.) - 9.);
+    c += vec3(.62,.30,.07) * exp(-dot(d,d)/13.) * .42;
+    float wet = .65 + .7*hash(vec2(floor(x*2.5), floor(z*.35)));
+    c += vec3(.55,.07,.04) * exp(-ax/2.4) * smoothstep(12., 190., vZ) * .55 * wet * step(ax, 5.8);
+    c = haze(c, 300.);
+  } else {                                            // провода
+    c = haze(vec3(.035,.02,.045), 270.);
+  }
+  c += (hash(gl_FragCoord.xy + fract(uTime*5.77)*vec2(197.,331.)) - .5) * .024;
+  gl_FragColor = vec4(c, 1.);
+}`);
+
+/* ---------- текстуры фасадов ---------- */
+function facadeTextures() {
+  const alb = document.createElement("canvas"), mask = document.createElement("canvas");
+  alb.width = alb.height = mask.width = mask.height = 1024;
+  const a = alb.getContext("2d"), m = mask.getContext("2d");
+  m.fillStyle = "#000"; m.fillRect(0, 0, 1024, 1024);
+  let n = 1;
+  const r = () => rnd(n++);
+  const walls = ["#5d5565", "#736673", "#4d4a62", "#6b565d"];
+
+  const windowAt = (x, y, w, h) => {
+    a.fillStyle = "#8b8089"; a.fillRect(x - 1, y - 1, w + 2, h + 2);
+    a.fillStyle = "#15152a"; a.fillRect(x, y, w, h);
+    a.fillStyle = "#6c6470"; a.fillRect(x + (w >> 1), y, 1, h); a.fillRect(x, y + 4, w, 1);
+    a.fillStyle = "#2a2430"; a.fillRect(x - 2, y + h + 1, w + 4, 2);
+    m.fillStyle = `rgb(255,${150 + r() * 105 | 0},0)`; m.fillRect(x, y, w, h);
+    const k = r();                                           // шторы, люстры, силуэты
+    if (k < .3) { m.fillStyle = "rgb(255,90,0)"; m.fillRect(x, y, w * (.25 + r() * .3), h); }
+    else if (k < .45) { m.fillStyle = "rgb(255,100,0)"; m.fillRect(x + w * .6, y, w * .4, h); }
+    else if (k < .55) { m.fillStyle = "rgb(255,70,0)"; m.fillRect(x, y + h * .65, w, h * .35); }
+    m.fillStyle = "#000"; m.fillRect(x + (w >> 1), y, 1, h); m.fillRect(x, y + 4, w, 1);
+  };
+
+  walls.forEach((wall, v) => {
+    const x0 = v * 256;
+    a.fillStyle = wall; a.fillRect(x0, 0, 256, 1024);
+    for (let i = 0; i < 2600; i++) {                        // бетон и потёки
+      a.fillStyle = r() > .5 ? "rgba(255,240,240,.05)" : "rgba(0,0,10,.09)";
+      a.fillRect(x0 + r() * 256, r() * 1024, 1 + r() * 3, 1 + r() * (r() > .93 ? 34 : 4));
+    }
+    for (let y = 0; y < 1024; y += 32) { a.fillStyle = "rgba(10,5,20,.45)"; a.fillRect(x0, y, 256, 1); }
+    for (let x = 0; x < 256; x += 64) { a.fillStyle = "rgba(10,5,20,.35)"; a.fillRect(x0 + x, 0, 1, 1024); }
+    for (let row = 0; row < 32; row++) for (let bay = 0; bay < 8; bay++) {
+      const x = x0 + bay * 32, y = 1024 - (row + 1) * 32;
+      if (row === 0) { a.fillStyle = "rgba(8,4,14,.55)"; a.fillRect(x, y, 32, 32); if (bay % 4 === 2) windowAt(x + 9, y + 9, 13, 22); continue; }
+      if (bay === 4) { windowAt(x + 12, y + 2, 8, 12); continue; }                    // подъезд
+      if ((v === 0 || v === 1) && bay % 3 === 1) {                                   // лоджия
+        a.fillStyle = "#2c2634"; a.fillRect(x + 2, y + 3, 28, 28);
+        windowAt(x + 4, y + 5, 24, 15);
+        a.fillStyle = r() > .5 ? "#655a68" : "#4a4456"; a.fillRect(x + 2, y + 21, 28, 10);
+        a.fillStyle = "rgba(0,0,0,.25)"; for (let i = 4; i < 30; i += 4) a.fillRect(x + i, y + 21, 1, 10);
+        a.fillStyle = "#7d7280"; a.fillRect(x + 1, y + 20, 30, 2);
+        m.fillStyle = "#000"; m.fillRect(x + 11, y + 5, 2, 15); m.fillRect(x + 20, y + 5, 1, 15);
+      } else if (v === 2) { windowAt(x + 5, y + 7, 9, 16); windowAt(x + 19, y + 7, 9, 16); }
+      else if (v === 3) windowAt(x + 4, y + 8, 24, 15);
+      else windowAt(x + 8, y + 7, 16, 17);
+      if (r() > .9) { a.fillStyle = "#86808c"; a.fillRect(x + 1, y + 22, 7, 5); }      // кондиционер
+    }
+  });
+  return [alb, mask];
+}
+
+function texture(canvas, unit) {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, canvas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const an = gl.getExtension("EXT_texture_filter_anisotropic");
+  if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+}
+
+/* ---------- геометрия ---------- */
+function mesh() {
+  const v = [];
+  const vert = (p, uv, d) => v.push(p[0], p[1], p[2], uv[0], uv[1], d[0], d[1], d[2], d[3]);
+  const quad = (p, uv, d) => { for (const i of [0, 1, 2, 0, 2, 3]) vert(p[i], uv[i], d); };
+  const box = (x0, x1, y0, y1, z0, z1, shade = 1) => {
+    const d = [3, shade, 0, 0], u = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    quad([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], u, d);
+    quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], u, d);
+    quad([[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], u, d);
+    quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], u, [3, shade * 1.5, 0, 0]);
+  };
+  const glow = (x, y, z, rad, col) => quad([[x - rad, y - rad, z], [x + rad, y - rad, z], [x + rad, y + rad, z], [x - rad, y + rad, z]],
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]], [7, ...col]);
+  const flat = (x0, x1, y0, y1, z, col) => quad([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [[0, 0], [1, 0], [1, 1], [0, 1]], [5, ...col]);
+  return { v, vert, quad, box, glow, flat };
+}
+const solid = mesh(), glows = mesh(), wires = mesh(), dyn = mesh(), dynGlow = mesh();
+
+{
+  let id = 3;
+  const rows = [[8.6, 2.5, 8, 18, 17, 40], [24, 8, 11, 19, 20, 50], [44, 30, 13, 20, 14, 58], [84, 46, 15, 20, 16, 64]];
+  for (const [near, spread, width, step, hMin, hMax] of rows)
+    for (const side of [-1, 1])
+      for (let z = 10 + rnd(id) * 9; z < 430; z += step + rnd(id + 9) * 5) {
+        const a = near + rnd(id + 1) * spread, w = width * (.75 + rnd(id + 2) * .45);
+        const x0 = side > 0 ? a : -a - w, x1 = x0 + w;
+        const h = Math.round(mix(hMin, hMax, rnd(id + 4)) / 3) * 3;
+        const d = step * (.5 + rnd(id + 3) * .25), z1 = z + d;
+        const seed = Math.floor(rnd(id + 6) * 97);
+        solid.quad([[x0, 0, z], [x1, 0, z], [x1, h, z], [x0, h, z]], [[0, 0], [w, 0], [w, h], [0, h]], [0, seed, w, h]);
+        const inner = side > 0 ? x0 : x1;
+        solid.quad([[inner, 0, z], [inner, 0, z1], [inner, h, z1], [inner, h, z]], [[0, 0], [d, 0], [d, h], [0, h]], [1, seed + 1, d, h]);
+        solid.quad([[x0, h, z], [x1, h, z], [x1, h, z1], [x0, h, z1]], [[x0, z], [x1, z], [x1, z1], [x0, z1]], [2, 0, 0, 0]);
+        // на крыше: будки лифтов, трубы, антенны
+        solid.box(x0, x0 + .25, h, h + .7, z, z1, .9); solid.box(x1 - .25, x1, h, h + .7, z, z1, .9);
+        for (let k = 0; k < 1 + (rnd(id + 11) * 3 | 0); k++) {
+          const bx = x0 + 1 + rnd(id + 20 + k) * (w - 4), bz = z + rnd(id + 30 + k) * (d - 2);
+          solid.box(bx, bx + 1.6 + rnd(id + k) * 1.6, h, h + 1.4 + rnd(id + 40 + k) * 1.8, bz, bz + 2);
+        }
+        for (let k = 0; k < (rnd(id + 12) * 4 | 0); k++) {
+          const bx = x0 + .6 + rnd(id + 50 + k) * (w - 1.2), bz = z + rnd(id + 60 + k) * d * .8, th = 2 + rnd(id + 70 + k) * 3.5;
+          solid.box(bx, bx + .09, h, h + th, bz, bz + .09, .5);
+          solid.box(bx - .6, bx + .7, h + th - .5, h + th - .42, bz, bz + .08, .5);
+        }
+        id += 83;
+      }
+
+  // дорога и дворы
+  solid.quad([[-3000, 0, 0], [3000, 0, 0], [3000, 0, 18000], [-3000, 0, 18000]], [[-3000, 0], [3000, 0], [3000, 18000], [-3000, 18000]], [4, 0, 0, 0]);
+  // фонари
+  for (let z = 15; z < 430; z += 18) for (const s of [-1, 1]) {
+    solid.box(s * 6.6 - .08, s * 6.6 + .08, 0, 7.4, z, z + .16, .8);
+    solid.box(Math.min(s * 6.6, s * 5.4), Math.max(s * 6.6, s * 5.4), 7.3, 7.42, z, z + .12, .8);
+    solid.flat(s * 5.4 - .28, s * 5.4 + .28, 7.12, 7.32, z - .01, [1, .78, .40]);
+    glows.glow(s * 5.4, 7.2, z - .05, 1.7, [.75, .40, .10]);
+  }
+  // кран на стройке
+  solid.box(24.4, 26, 0, 72, 168, 169.6, .7);
+  solid.box(2, 26, 72, 73.1, 168, 169, .7); solid.box(26, 36, 72, 73.1, 168, 169, .7); solid.box(32.5, 36, 69.6, 72, 168, 169, .7);
+  solid.box(24.9, 25.5, 73, 79, 168.4, 169, .7);
+  solid.box(9, 9.15, 57, 72, 168.4, 168.55, .6); solid.box(8, 10.2, 55.8, 57, 168, 169, .6);
+  glows.glow(25.2, 79.3, 167.8, 1.6, [.9, .06, .04]);
+  // провода через улицу
+  for (const [z, y] of [[13, 8.6], [14, 9.4], [31, 11.5], [52, 10.2], [53, 13]])
+    for (let i = 0; i < 28; i++) {
+      const at = k => [-12 + 24 * k / 28, y - 1.1 * Math.sin(Math.PI * k / 28) + (k / 28) * .9, z + k / 28 * 2];
+      wires.vert(at(i), [0, 0], [6, 0, 0, 0]); wires.vert(at(i + 1), [0, 0], [6, 0, 0, 0]);
+    }
+}
+
+function buffer(data, usage) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), usage || gl.STATIC_DRAW);
+  return b;
+}
+const bSolid = buffer(solid.v), bGlow = buffer(glows.v), bWire = buffer(wires.v), bDyn = gl.createBuffer(), bDynGlow = gl.createBuffer();
+const bSky = buffer([-1, -1, 3, -1, -1, 3]);
+{ const [a, m] = facadeTextures(); texture(a, 0); texture(m, 1); }
+
+const locS = n => gl.getUniformLocation(skyProg, n), locC = n => gl.getUniformLocation(sceneProg, n);
+const uS = Object.fromEntries(["uRes", "uHy", "uSunY", "uSunR", "uDawn", "uTime"].map(n => [n, locS(n)]));
+const uC = Object.fromEntries(["uCam", "uProj", "uTex", "uMask", "uRes", "uTime", "uDawn"].map(n => [n, locC(n)]));
+const skyP = gl.getAttribLocation(skyProg, "p");
+const aPos = gl.getAttribLocation(sceneProg, "aPos"), aUV = gl.getAttribLocation(sceneProg, "aUV"), aData = gl.getAttribLocation(sceneProg, "aData");
+
+function drawBuf(buf, count, mode) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 36, 0);
+  gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 36, 12);
+  gl.vertexAttribPointer(aData, 4, gl.FLOAT, false, 36, 20);
+  if (count) gl.drawArrays(mode ?? gl.TRIANGLES, 0, count);
+}
+
+/* ---------- машины ---------- */
+function cars(t, camZ) {
+  dyn.v.length = 0; dynGlow.v.length = 0;
+  for (let i = 0; i < 9; i++) {
+    const away = i < 5, x = away ? 2.7 + (i % 2) * .5 : -2.7 - (i % 2) * .5;
+    const run = (rnd(i + 5) * 260 + t * (away ? 11 + i : 17 + i)) % 260;
+    const z = camZ + (away ? 7 + run : 265 - run);
+    dyn.box(x - .9, x + .9, .25, 1.15, z, z + 4, .6);
+    dyn.box(x - .75, x + .75, 1.15, 1.6, z + 1, z + 3, .5);
+    const col = away ? [1, .10, .05] : [1, .93, .78];
+    for (const s of [-.62, .62]) {
+      dyn.flat(x + s - .17, x + s + .17, .68, .86, z - .02, col);
+      dynGlow.glow(x + s, .77, z - .05, away ? .75 : 1.15, away ? [.55, .04, .02] : [.55, .50, .40]);
+    }
+    if (!away) dynGlow.glow(x, .05, z - 3, 2.4, [.16, .14, .10]);
+  }
+}
+
+/* ---------- столбы кода ---------- */
+const codeCv = document.getElementById("code"), cx2 = codeCv.getContext("2d");
+const topCv = document.getElementById("top"), tx = topCv.getContext("2d");
+const MONO = '"DejaVu Sans Mono","Droid Sans Mono",ui-monospace,monospace';
+let W, H, dpr, F, columns = [];
+
+function highlight(line) {
+  const out = [], re = /(\/\/.*$)|('[^']*')|\b(const|let|function|return|for|if|else|of|new|await|async)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(?=\()|([A-Za-z_]\w*|\s+|.)/g;
+  for (const m of line.matchAll(re))
+    out.push([m[0], m[1] ? "#8d8798" : m[2] ? "#b7d59a" : m[3] ? "#e88aa0" : m[4] ? "#efb070" : m[5] ? "#93bfe8" : "#ddd6d2"]);
+  return out;
+}
+
+const MARK = "//когда когда когда";
+function redLine(fs) {                                   // алая строка со свечением
+  const c = document.createElement("canvas"), g = c.getContext("2d"), font = `bold ${fs}px ${MONO}`;
+  g.font = font;
+  const w = Math.ceil(g.measureText(MARK).width) + 12, h = Math.ceil(fs * 2.4);
+  c.width = w * dpr; c.height = h * dpr;
+  g.scale(dpr, dpr); g.font = font; g.textBaseline = "top";
+  g.shadowColor = "#ff0a2a"; g.shadowBlur = 8 * dpr; g.fillStyle = "#ff1f3d";
+  g.fillText(MARK, 6, fs * .7); g.fillText(MARK, 6, fs * .7);
+  g.shadowBlur = 0; g.fillStyle = "#ff6272"; g.fillText(MARK, 6, fs * .7);
+  return { img: c, w, h, top: fs * .7 };
+}
+const FILES = ["sun.js", "city.js", "main.js"];
+let box = {};
+function buildCode() {
+  const pad = 8, gap = 6, full = Math.min(W, 560) - pad * 2;
+  const colW = (full - gap * 2) / 3, winh = Math.max(140, Math.min(250, H * .225));
+  const fs = Math.max(8.4, Math.min(11, colW / 14)), lh = Math.round(fs * 1.45);
+  const bottom = pad + ((tg && tg.safeAreaInset && tg.safeAreaInset.bottom) || 0);
+  box = { x: (W - full) / 2, y: H - winh - bottom, w: colW, h: winh, gap, lh };
+  columns = CODE.map(src => {
+    const lines = src.split("\n");
+    const c = document.createElement("canvas");
+    c.width = Math.ceil((colW - 9) * dpr); c.height = Math.ceil(lines.length * lh * dpr);
+    const g = c.getContext("2d");
+    g.scale(dpr, c.height / (lines.length * lh)); g.font = `${fs}px ${MONO}`; g.textBaseline = "top";
+    const marks = [];
+    lines.forEach((line, i) => {
+      if (line === MARK) { marks.push(i * lh + 2); return; }
+      let x = 0;
+      for (const [word, color] of highlight(line)) { g.fillStyle = color; g.fillText(word, x, i * lh + 2); x += g.measureText(word).width; }
+    });
+    return { img: c, h: lines.length * lh, w: colW - 9, marks, red: redLine(fs) };
+  });
+}
+
+function rounded(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+const SPEED = [46, 70, 57];
+function drawCode(t) {
+  cx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx2.clearRect(0, 0, W, H);
+  const a = Math.max(0, t - DROP), extra = a < 1.6 ? a * a / 3.2 : a - .8;   // разгон без рывка
+  columns.forEach((col, i) => {
+    const x = box.x + i * (box.w + box.gap), y = box.y, top = y + 22, bh = box.h - 22;
+    rounded(cx2, x, y, box.w, box.h, 9);
+    cx2.fillStyle = "#0e0d12"; cx2.fill();
+    cx2.strokeStyle = "#2b2833"; cx2.lineWidth = 1; cx2.stroke();
+    ["#ff5f57", "#febc2e", "#28c840"].forEach((c, k) => {
+      cx2.fillStyle = c; cx2.beginPath(); cx2.arc(x + 9 + k * 9, y + 11, 3, 0, 7); cx2.fill();
+    });
+    cx2.fillStyle = "#8d8798"; cx2.font = `9px ${MONO}`; cx2.textBaseline = "middle";
+    cx2.fillText(FILES[i], x + 37, y + 11.5);
+    cx2.fillRect(x, top - .5, box.w, .5);
+    cx2.save(); cx2.beginPath(); cx2.rect(x + 1, top, box.w - 2, bh - 3); cx2.clip();
+    let yy = top - (((t + extra) * SPEED[i] + i * 137) % col.h);
+    for (let n = 0; yy < y + box.h; yy += col.h, n++) {
+      cx2.drawImage(col.img, x + 6, yy, col.w, col.h);
+      col.marks.forEach((my, m) => {
+        const phase = m * 2.3 + i * 1.7;                   // каждая мерцает сама по себе
+        cx2.globalAlpha = .72 + .24 * Math.sin(t * 8.2 + phase) + .04 * Math.sin(t * 17 + phase * 3);
+        cx2.drawImage(col.red.img, x, yy + my - col.red.top, col.red.w, col.red.h);
+      });
+      cx2.globalAlpha = 1;
+    }
+    cx2.restore();
+  });
+}
+
+/* ---------- вопрос печатается «руками» ---------- */
+const typing = (() => {
+  const frames = [], lines = [""];
+  let time = DROP + .3, n = 900;
+  const push = () => frames.push([time, lines.slice()]);
+  const type = ch => { time += .05 + rnd(n++) * .085 + (ch === " " ? .05 : 0); lines[lines.length - 1] += ch; push(); };
+  const erase = () => { time += .09; lines[lines.length - 1] = lines[lines.length - 1].slice(0, -1); push(); };
+  push();
+  ASK.forEach((text, i) => {
+    if (i) { time += i === ASK.length - 1 ? .55 : .22; lines.push(""); push(); }
+    let k = 0;
+    const typo = text.indexOf("свет");
+    for (; k < text.length; k++) {
+      if (k === typo + 1 && typo >= 0) {        // опечатка «рассет» и исправление
+        type("е"); type("т"); time += .3; erase(); erase(); time += .12;
+      }
+      type(text[k]);
+    }
+  });
+  return t => { let i = 0; while (i + 1 < frames.length && frames[i + 1][0] <= t) i++;
+    return { now: frames[i][1], prev: frames[Math.max(0, i - 1)][1], age: t - frames[i][0] }; };
+})();
+
+const askCache = new Map();
+function lineImage(text, fs, width) {
+  const key = text + "|" + fs;
+  if (!askCache.has(key)) {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = Math.ceil((width + 60) * dpr); c.height = Math.ceil(fs * 2.6 * dpr);
+    g.scale(dpr, dpr); g.font = `bold ${fs}px ${MONO}`; g.textBaseline = "middle"; g.fillStyle = "#fff3ea";
+    g.shadowColor = "rgba(8,2,10,.95)"; g.shadowBlur = 14 * dpr;
+    g.fillText(text, 30, fs * 1.3); g.fillText(text, 30, fs * 1.3);
+    askCache.set(key, c);
+  }
+  return askCache.get(key);
+}
+function drawAsk(t) {
+  if (t < DROP + .1) return;
+  const { now, prev, age } = typing(t), k = ease(age / .1);
+  const fs = Math.min(W * .071, 34, H * .042);
+  tx.font = `bold ${fs}px ${MONO}`;
+  const y0 = H * .165;
+  now.forEach((line, i) => {
+    const full = tx.measureText(ASK[i]).width, x = W / 2 - full / 2, y = y0 + i * fs * 1.55;
+    const cur = tx.measureText(line).width;
+    const shown = mix(tx.measureText(prev[i] || "").width, cur, k);
+    const text = shown > cur ? prev[i] : line;               // стирание тоже плавное
+    if (shown > 0 && text) {
+      const img = lineImage(text, fs, full + fs * 2), sw = (30 + shown) * dpr;
+      tx.drawImage(img, 0, 0, sw, img.height, x - 30, y - fs * 1.3, sw / dpr, img.height / dpr);
+    }
+    if (i === now.length - 1) {
+      tx.globalAlpha = ease(Math.cos(t * 5.9) * 2 + .5); tx.fillStyle = "#fff3ea";
+      tx.fillRect(x + shown + 2, y - fs * .55, fs * .55, fs * 1.08); tx.globalAlpha = 1;
+    }
+  });
+}
+
+/* ---------- птицы ---------- */
+function drawBirds(t, sunY, R) {
+  const a = t - DROP - 1.4;
+  if (a < 0) return;
+  tx.strokeStyle = "rgba(24,6,14,.88)"; tx.lineCap = "round"; tx.lineJoin = "round";
+  for (let i = 0; i < 15; i++) {
+    const x = -20 - rnd(i + 80) * W * .55 + a * W * (.115 + rnd(i + 81) * .018);
+    if (x < -15 || x > W + 15) continue;
+    const y = sunY - R * .98 + (rnd(i + 82) - .5) * R * 1.15 - a * 4 + Math.sin(a * 1.3 + i) * 4;
+    const s = 3.2 + rnd(i + 83) * 3.4, flap = Math.sin(a * (7 + rnd(i + 84) * 3) + i * 2.1);
+    tx.lineWidth = Math.max(1, s * .26);
+    tx.beginPath();
+    tx.moveTo(x - s, y - flap * s * .55);
+    tx.quadraticCurveTo(x - s * .45, y - s * .28 - flap * s * .2, x, y);
+    tx.quadraticCurveTo(x + s * .45, y - s * .28 - flap * s * .2, x + s, y - flap * s * .55);
+    tx.stroke();
+  }
+}
+
+/* ---------- размеры ---------- */
+let quality = 1.5;
+function sizeGL() {
+  const g = Math.min(dpr, quality);
+  glc.width = Math.round(W * g); glc.height = Math.round(H * g);
+}
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  sizeGL();
+  for (const c of [codeCv, topCv]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  F = Math.min(W, H * .62) * .84;
+  askCache.clear();
+  buildCode();
+}
+
+/* ---------- один кадр ---------- */
+function draw(t) {
+  const after = t - DROP;
+  const fly = smoother((after + .9) / 6.6);
+  const u = clamp(t / (DROP + 2));
+  const camY = 2.4 + 8 * smoother(u) + fly * 42 + (after > 0 ? after * ease(after / 3) * .9 : 0);
+  const camZ = t * 2 + fly * 26;
+  const camX = Math.sin(t * .43) * .24;
+  const hy = H * mix(.70, .565, fly);
+  const dawn = clamp(t / LOOP * .55 + fly * .45);
+  const R = Math.min(W, H * .62) * .235;
+  const sunY = hy - R * mix(-.62, .3, smoother(t / LOOP * 1.1) * .45 + fly * .55);
+
+  const gw = glc.width, gh = glc.height, k = gw / W;
+  gl.viewport(0, 0, gw, gh);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.useProgram(skyProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bSky);
+  gl.enableVertexAttribArray(skyP); gl.vertexAttribPointer(skyP, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(uS.uRes, gw, gh);
+  gl.uniform1f(uS.uHy, hy * k); gl.uniform1f(uS.uSunY, sunY * k); gl.uniform1f(uS.uSunR, R * k);
+  gl.uniform1f(uS.uDawn, dawn); gl.uniform1f(uS.uTime, t);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.useProgram(sceneProg);
+  for (const a of [aPos, aUV, aData]) gl.enableVertexAttribArray(a);
+  gl.uniform3f(uC.uCam, camX, camY, camZ);
+  gl.uniform3f(uC.uProj, 2 * F / W, 2 * F / H, 1 - 2 * hy / H);
+  gl.uniform1i(uC.uTex, 0); gl.uniform1i(uC.uMask, 1);
+  gl.uniform2f(uC.uRes, gw, gh);
+  gl.uniform1f(uC.uTime, t); gl.uniform1f(uC.uDawn, dawn);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+  drawBuf(bSolid, solid.v.length / 9);
+  drawBuf(bWire, wires.v.length / 9, gl.LINES);
+  cars(t, camZ);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bDyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.v), gl.DYNAMIC_DRAW);
+  drawBuf(bDyn, dyn.v.length / 9);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+  drawBuf(bGlow, glows.v.length / 9);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bDynGlow); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynGlow.v), gl.DYNAMIC_DRAW);
+  drawBuf(bDynGlow, dynGlow.v.length / 9);
+  gl.depthMask(true);
+  gl.disableVertexAttribArray(aUV); gl.disableVertexAttribArray(aData);
+
+  drawCode(t);
+  tx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  tx.clearRect(0, 0, W, H);
+  drawBirds(t, sunY, R);
+  drawAsk(t);
+  const fade = Math.max(clamp((t - (LOOP - .7)) / .7), 1 - clamp(t / .6));
+  if (fade > 0) { tx.fillStyle = `rgba(4,4,10,${fade})`; tx.fillRect(0, 0, W, H); }
+}
+
+/* ---------- запуск и музыка ---------- */
+const music = document.getElementById("music"), startEl = document.getElementById("start");
+const freeze = new URLSearchParams(location.search).get("t");
+let running = false, origin = null;
+startEl.addEventListener("pointerdown", () => {
+  startEl.style.display = "none"; running = true; origin = null;
+  music.currentTime = MUSIC_START;
+  music.play().catch(() => {});
+});
+let last = 0, slow = 0, count = 0;
+function frame(now) {
+  let t = 2.5;                                              // кадр под заставкой
+  if (freeze !== null) t = +freeze;
+  else if (running) {
+    origin ??= now;
+    t = (now - origin) / 1000;
+    if (!music.paused && music.readyState > 2) {
+      const mt = music.currentTime - MUSIC_START, err = mt - t;
+      if (Math.abs(err) > .25) origin = now - mt * 1000; else origin -= err * 40;
+      t = (now - origin) / 1000;
+    }
+    if (t >= LOOP) {
+      origin = now; t = 0;
+      if (music.readyState > 2) { music.currentTime = MUSIC_START; music.play().catch(() => {}); }
+    }
+    // слабый телефон: снижаем разрешение графики, чтобы не дёргалось
+    if (last) { slow += Math.min(100, now - last); if (++count === 45) { if (slow / count > 23 && quality > .9) { quality -= .25; sizeGL(); } slow = count = 0; } }
+    last = now;
+  }
+  draw(Math.max(0, t));
+  requestAnimationFrame(frame);
+}
+if (freeze !== null) startEl.style.display = "none";
+addEventListener("resize", resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
