@@ -815,11 +815,16 @@ function draw(t) {
 const music = document.getElementById("music"), startEl = document.getElementById("start");
 const freeze = new URLSearchParams(location.search).get("t");
 let running = false, origin = null;
-startEl.addEventListener("pointerdown", () => {
+// именно click/touchend: на телефоне pointerdown не считается нажатием, и звук блокируется
+startEl.addEventListener("click", () => {
   startEl.style.display = "none"; running = true; origin = null;
   music.currentTime = MUSIC_START;
   music.play().catch(() => {});
 });
+// если телефон всё равно не пустил звук, следующее касание его включит
+const retry = () => { if (running && music.paused) music.play().catch(() => {}); };
+addEventListener("touchend", retry);
+addEventListener("click", retry);
 let last = 0, slow = 0, count = 0;
 function frame(now) {
   let t = 2.5;                                              // кадр под заставкой
