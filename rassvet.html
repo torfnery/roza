@@ -19,7 +19,7 @@
 <canvas id="code"></canvas>
 <canvas id="top"></canvas>
 <div id="vig"></div>
-<div id="start">&gt; нажми, чтобы запустить_</div>
+<div id="start">&gt; нажми, чтобы запустить v4_</div>
 <audio id="music" src="rassvet.mp3" preload="auto"></audio>
 
 <script>
@@ -816,11 +816,15 @@ const music = document.getElementById("music"), startEl = document.getElementByI
 const freeze = new URLSearchParams(location.search).get("t");
 let running = false, origin = null;
 // именно click/touchend: на телефоне pointerdown не считается нажатием, и звук блокируется
+const begin = () => { startEl.style.display = "none"; running = true; origin = null; };
 startEl.addEventListener("click", () => {
-  startEl.style.display = "none"; running = true; origin = null;
+  if (running) return;
+  begin();
   music.currentTime = MUSIC_START;
   music.play().catch(() => {});
 });
+// пробуем запуститься сами; если звук без касания запрещён, остаётся заставка
+if (freeze === null) music.play().then(() => { if (!running) begin(); }).catch(() => {});
 // если телефон всё равно не пустил звук, следующее касание его включит
 const retry = () => { if (running && music.paused) music.play().catch(() => {}); };
 addEventListener("touchend", retry);
